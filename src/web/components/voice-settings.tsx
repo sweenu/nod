@@ -29,10 +29,44 @@ interface SpeechSettings {
   speechVoice: string | null;
   defaultVoice?: string;
   speechReply: 'auto' | 'voice' | 'always' | 'never';
+  callLanguage: string | null;
   calls?: boolean;
   local?: LocalVoiceStatus;
   localInput?: LocalVoiceStatus;
 }
+
+const callLanguages = [
+  ['ar', 'Arabic'],
+  ['zh', 'Chinese (Mandarin)'],
+  ['da', 'Danish'],
+  ['nl', 'Dutch'],
+  ['en', 'English'],
+  ['en-GB', 'English (United Kingdom)'],
+  ['en-US', 'English (United States)'],
+  ['fi', 'Finnish'],
+  ['fr', 'French'],
+  ['fr-CA', 'French (Canada)'],
+  ['de', 'German'],
+  ['el', 'Greek'],
+  ['he', 'Hebrew'],
+  ['hi', 'Hindi'],
+  ['id', 'Indonesian'],
+  ['it', 'Italian'],
+  ['ja', 'Japanese'],
+  ['ko', 'Korean'],
+  ['no', 'Norwegian'],
+  ['pl', 'Polish'],
+  ['pt-BR', 'Portuguese (Brazil)'],
+  ['pt-PT', 'Portuguese (Portugal)'],
+  ['ro', 'Romanian'],
+  ['ru', 'Russian'],
+  ['es', 'Spanish'],
+  ['sv', 'Swedish'],
+  ['th', 'Thai'],
+  ['tr', 'Turkish'],
+  ['uk', 'Ukrainian'],
+  ['vi', 'Vietnamese'],
+].map(([value, label]) => ({ value, label }));
 
 export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): void }) {
   const {
@@ -188,7 +222,12 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
         controller.signal.throwIfAborted();
         update((current) =>
           current
-            ? { ...result, speechVoice: current.speechVoice, speechReply: current.speechReply }
+            ? {
+                ...result,
+                speechVoice: current.speechVoice,
+                speechReply: current.speechReply,
+                callLanguage: current.callLanguage,
+              }
             : result,
         );
         return result;
@@ -222,6 +261,7 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
             ...current,
             speechVoice: saved.speechVoice ?? null,
             speechReply: saved.speechReply ?? 'auto',
+            callLanguage: saved.callLanguage ?? null,
           },
       );
       void refresh();
@@ -466,6 +506,28 @@ export function VoiceSettings({ onBusyChange }: { onBusyChange(busy: boolean): v
               ))}
             </div>
           </div>
+          <div className="account-preference-row">
+            <span id={`${id}-call-language`}>Preferred call language</span>
+            <SearchPicker
+              labelledBy={`${id}-call-language`}
+              value={data.callLanguage ?? ''}
+              disabled={saving}
+              options={[{ value: '', label: 'Use browser language' }, ...callLanguages]}
+              onChange={(language) => void save({ callLanguage: language || null })}
+              labels={{
+                choose: 'Choose call language',
+                search: 'Search call languages',
+                placeholder: 'Search languages',
+                clear: 'Clear language search',
+                list: 'Call languages',
+                empty: 'No languages found.',
+              }}
+            />
+          </div>
+          <p className="field-hint">
+            Starts new calls in this language. Nod follows the language you speak after the
+            greeting.
+          </p>
           <p className="field-hint">
             {data.calls ? (
               'Voice calls: select the phone button in chat to talk with Nod live. Calls use OpenAI GPT-Live with your OpenAI API key.'

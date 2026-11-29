@@ -213,6 +213,7 @@ export async function initializeDatabase() {
     );
     ALTER TABLE preferences ADD COLUMN IF NOT EXISTS rules text NOT NULL DEFAULT '';
     ALTER TABLE preferences ADD COLUMN IF NOT EXISTS speech_voice text;
+    ALTER TABLE preferences ADD COLUMN IF NOT EXISTS call_language text;
     ALTER TABLE preferences ADD COLUMN IF NOT EXISTS speech_reply text NOT NULL DEFAULT 'auto' CHECK (speech_reply IN ('auto','voice','always','never'));
     ALTER TABLE preferences ADD COLUMN IF NOT EXISTS proactive_paused boolean NOT NULL DEFAULT true;
     ALTER TABLE preferences ALTER COLUMN proactive_paused SET DEFAULT true;

@@ -379,6 +379,7 @@ export type SpeechReplyMode = 'auto' | 'voice' | 'always' | 'never';
 export interface Preferences {
   speechVoice?: string | null;
   speechReply?: SpeechReplyMode;
+  callLanguage?: string | null;
   notificationRule: string;
   rules: string;
   timeZone: string | null;

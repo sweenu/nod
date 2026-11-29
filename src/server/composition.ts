@@ -3491,7 +3491,7 @@ async function initializeApplication(
     registerVoiceCalls(app, {
       provider: voiceCalls,
       submit: userMessages.submit,
-      voice: async () => (await speechPreferences.get()).speechVoice,
+      preferences: () => speechPreferences.get(),
     });
   registerLinkOpened(app);
   vault.registerRoutes(app);

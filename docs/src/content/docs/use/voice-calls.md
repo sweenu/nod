@@ -16,9 +16,13 @@ Select the phone button in the chat to talk with Nod live. A fast voice model an
 ## Make a call
 
 1. Select the phone button beside the microphone and allow microphone access. The call uses the microphone you chose for audio messages.
-2. When the call connects, the chat shows that you're on a call and the voice says hello in your browser's or system's language.
+2. When the call connects, the chat shows that you're on a call and the voice says hello in your preferred call language. Choose it in **Settings → Voice & audio → Preferred call language**. **Use browser language** is the default.
 3. Talk. The voice answers in the language you speak. If you chose the OpenAI **Marin** or **Cedar** voice in **Settings → Voice & audio**, the call uses it; otherwise it uses Marin.
-4. Select the button again to hang up. Leaving the chat also ends the call.
+4. Use the floating call controls at the top of the window to **Mute** your microphone or **Hang up**. The controls stay visible while you scroll or open a panel.
+
+When muted, Nod can't hear you, but you can still hear Nod. Select **Unmute** to speak again. You can also select the phone button again to hang up. Leaving the chat ends the call.
+
+Your preferred call language is saved with your account and applies to new calls on every device. It changes the greeting; Nod follows the language you speak after that. Changing it during a call takes effect on your next call.
 
 While you're on a call:
 

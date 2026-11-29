@@ -9,6 +9,7 @@ import { activeThread, submitUserMessage } from './thread.ts';
 import { appPages } from '../shared/app-links.ts';
 import { untrustedBlock } from '../shared/untrusted.ts';
 import { classifyVerificationReply, securityCodeIn } from '../shared/verification-code.ts';
+import type { Preferences } from '../shared/contracts.ts';
 
 type Heard = Extract<VoiceCallEvent, { type: 'heard' }>;
 type Submit = (
@@ -56,7 +57,7 @@ export function registerVoiceCalls(
   options: {
     provider: VoiceCallProvider;
     submit?: Submit;
-    voice?: () => Promise<string | null | undefined>;
+    preferences?: () => Promise<Pick<Preferences, 'speechVoice' | 'callLanguage'>>;
   },
 ) {
   const { provider } = options;
@@ -193,12 +194,14 @@ export function registerVoiceCalls(
           throw failure('This conversation has been reset. Reload it before continuing.');
         await Promise.all([...calls.values()].map((end) => end()));
         const since = (await pool.query<{ now: string }>('SELECT now()::text')).rows[0].now;
-        const voice = (await options.voice?.())?.replace(/^openai:/, '');
+        const preferences = await options.preferences?.();
+        const voice = preferences?.speechVoice?.replace(/^openai:/, '');
+        const language = preferences?.callLanguage ?? input.language;
         const call = await provider
           .start({
             sdp: input.sdp,
             instructions: voiceCallInstructions,
-            greeting: `The call just connected. Greet the owner now in one short sentence${input.language ? `, in the language of the ${input.language} locale,` : ''} and ask what they need. Then listen, and answer in the language the owner speaks.`,
+            greeting: `The call just connected. Greet the owner now in one short sentence${language ? `, in the language of the ${language} locale,` : ''} and ask what they need. Then listen, and answer in the language the owner speaks.`,
             voice,
             signal: AbortSignal.timeout(30_000),
           })

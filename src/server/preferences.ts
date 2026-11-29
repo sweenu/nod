@@ -10,6 +10,13 @@ const preferencesSchema = z
   .object({
     speechVoice: z.string().max(128).refine(isSpeechVoiceId).nullable(),
     speechReply: z.enum(['auto', 'voice', 'always', 'never']),
+    callLanguage: z
+      .string()
+      .trim()
+      .min(2)
+      .max(35)
+      .regex(/^[A-Za-z]{2,8}(-[A-Za-z0-9]{1,8}){0,3}$/)
+      .nullable(),
     notificationRule: z.string().max(4000),
     rules: z.string().max(4000),
     timeZone: z.string().nullable(),
@@ -26,6 +33,7 @@ type Preferences = z.infer<typeof preferencesSchema>;
 export const defaultPreferences: Preferences = {
   speechVoice: null,
   speechReply: 'auto',
+  callLanguage: null,
   notificationRule: '',
   rules: '',
   timeZone: null,
@@ -77,7 +85,7 @@ function canonicalLocale(value: string) {
   return null;
 }
 const columns =
-  'speech_voice AS "speechVoice",speech_reply AS "speechReply",notification_rule AS "notificationRule",rules,time_zone AS "timeZone",locale,hour_cycle AS "hourCycle",quiet_hours_enabled AS "quietHoursEnabled",quiet_start AS "quietStart",quiet_end AS "quietEnd",proactive_paused AS "proactivePaused",local_files_enabled AS "localFilesEnabled"';
+  'speech_voice AS "speechVoice",speech_reply AS "speechReply",call_language AS "callLanguage",notification_rule AS "notificationRule",rules,time_zone AS "timeZone",locale,hour_cycle AS "hourCycle",quiet_hours_enabled AS "quietHoursEnabled",quiet_start AS "quietStart",quiet_end AS "quietEnd",proactive_paused AS "proactivePaused",local_files_enabled AS "localFilesEnabled"';
 export function ianaTimeZone(value: string) {
   try {
     new Intl.DateTimeFormat('en', { timeZone: value });
@@ -88,6 +96,12 @@ export function ianaTimeZone(value: string) {
 }
 export function validatePreferences(raw: unknown) {
   const patch = preferencesSchema.partial().parse(raw);
+  if (patch.callLanguage !== undefined && patch.callLanguage !== null) {
+    const language = canonicalLocale(patch.callLanguage);
+    if (!language)
+      throw Object.assign(new Error('Choose a valid call language.'), { statusCode: 400 });
+    patch.callLanguage = language;
+  }
   if (typeof patch.timeZone === 'string' && !ianaTimeZone(patch.timeZone))
     throw Object.assign(new Error('Choose a valid time zone.'), { statusCode: 400 });
   if (patch.locale !== undefined && patch.locale !== null) {
@@ -121,13 +135,14 @@ export function createPreferencesStore(pool: Pool, ownerId: string, analytics?: 
       const capture = snapshotAnalytics(analytics);
       const save = async (connection: Pick<Pool, 'query'>) => {
         const result = await connection.query(
-          `INSERT INTO preferences(owner_id,notification_rule,time_zone,quiet_start,quiet_end,quiet_hours_enabled,locale,hour_cycle,rules,speech_voice,speech_reply,proactive_paused,local_files_enabled)
-        VALUES($1,COALESCE($2,$7),$3,COALESCE($4,$8),COALESCE($5,$9),COALESCE($6::boolean,$10::boolean),$11,COALESCE($12,$13),COALESCE($16,''),$17,COALESCE($18,'auto'),COALESCE($20::boolean,$21::boolean),COALESCE($24::boolean,false))
+          `INSERT INTO preferences(owner_id,notification_rule,time_zone,quiet_start,quiet_end,quiet_hours_enabled,locale,hour_cycle,rules,speech_voice,speech_reply,proactive_paused,local_files_enabled,call_language)
+        VALUES($1,COALESCE($2,$7),$3,COALESCE($4,$8),COALESCE($5,$9),COALESCE($6::boolean,$10::boolean),$11,COALESCE($12,$13),COALESCE($16,''),$17,COALESCE($18,'auto'),COALESCE($20::boolean,$21::boolean),COALESCE($24::boolean,false),$25)
         ON CONFLICT(owner_id) DO UPDATE SET notification_rule=COALESCE($2,preferences.notification_rule),rules=COALESCE($16,preferences.rules),
         time_zone=CASE WHEN $15 THEN $3 ELSE preferences.time_zone END,quiet_start=COALESCE($4,preferences.quiet_start),quiet_end=COALESCE($5,preferences.quiet_end),
         quiet_hours_enabled=COALESCE($6,preferences.quiet_hours_enabled),locale=CASE WHEN $14 THEN $11 ELSE preferences.locale END,
         hour_cycle=COALESCE($12,preferences.hour_cycle),speech_reply=COALESCE($18,preferences.speech_reply),
         speech_voice=CASE WHEN $19 THEN $17 ELSE preferences.speech_voice END,
+        call_language=CASE WHEN $26 THEN $25 ELSE preferences.call_language END,
         proactive_paused=COALESCE($20,preferences.proactive_paused),local_files_enabled=COALESCE($24,preferences.local_files_enabled)
         WHERE ($22::text IS NULL OR preferences.rules=$22) AND ($23::text IS NULL OR preferences.notification_rule=$23)
         RETURNING ${columns}`,
@@ -156,6 +171,8 @@ export function createPreferencesStore(pool: Pool, ownerId: string, analytics?: 
             expectedRules ?? null,
             expectedNotificationRule ?? null,
             patch.localFilesEnabled ?? null,
+            patch.callLanguage ?? null,
+            patch.callLanguage !== undefined,
           ],
         );
         if (!result.rows[0])
@@ -183,6 +200,7 @@ export function createPreferencesStore(pool: Pool, ownerId: string, analytics?: 
           captureSettingChanges(capture, actor, before, after, {
             speechVoice: 'speech_voice',
             speechReply: 'speech_reply',
+            callLanguage: 'call_language',
             notificationRule: 'notification_rule',
             rules: 'rules',
             timeZone: 'time_zone',
