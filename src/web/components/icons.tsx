@@ -15,6 +15,7 @@ import {
   ListOrdered as LucideListOrdered,
   MapPin as LucideMapPin,
   Monitor as LucideMonitor,
+  MicOff as LucideMicOff,
   Moon as LucideMoon,
   Pause as LucidePause,
   Phone as LucidePhone,
@@ -138,6 +139,7 @@ export const MessageCircle = n8n('chat-bubble');
 export const MessageSquare = n8n('chat-bubble');
 export const MessageSquareText = n8n('chat-bubble');
 export const Mic = n8n('microphone');
+export const MicOff = lucide(LucideMicOff);
 export const Minimize2 = n8n('arrows-in');
 export const Minus = n8n('minus');
 export const MousePointer2 = n8n('mouse-pointer');

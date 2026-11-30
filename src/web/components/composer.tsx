@@ -921,13 +921,6 @@ export const Composer = forwardRef<ComposerHandle, ComposerProps>(function Compo
       {(lengthError || error || audioSetupError) && (
         <Notice>{lengthError || error || audioSetupError}</Notice>
       )}
-      {callPhase !== 'idle' && (
-        <Notice kind="info">
-          {callPhase === 'connecting'
-            ? 'Connecting the call…'
-            : 'On a call with Nod. Talk any time, and select the phone button to hang up.'}
-        </Notice>
-      )}
       {replyTo && (
         <div className="reply-context composer-reply">
           <CornerUpLeft size={16} />

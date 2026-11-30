@@ -5786,6 +5786,28 @@ describe('interface components', { concurrency: interfaceLanes }, () => {
       try {
         await render();
         await settle(() => trigger());
+        const languageTrigger = () => document.querySelector('[aria-labelledby*="call-language"]');
+        const chooseLanguage = async label => {
+          await act(async () => languageTrigger().click());
+          await settle(() => document.querySelector('[role="option"]'));
+          const option = [...document.querySelectorAll('[role="option"]')].find(item => item.textContent.trim() === label);
+          assert.ok(option, 'Expected call language option');
+          await act(async () => option.click());
+          await settle(() => busy.at(-1) === false);
+        };
+        await chooseLanguage('French (Canada)');
+        assert.deepEqual(writes.at(-1), { callLanguage: 'fr-CA' });
+        assert.equal(settings.callLanguage, 'fr-CA');
+        assert.ok(languageTrigger().textContent.includes('French (Canada)'));
+        failSave = true;
+        await chooseLanguage('German');
+        assert.equal(settings.callLanguage, 'fr-CA');
+        assert.ok(languageTrigger().textContent.includes('French (Canada)'));
+        failSave = false;
+        await chooseLanguage('Use browser language');
+        assert.deepEqual(writes.at(-1), { callLanguage: null });
+        assert.equal(settings.callLanguage, null);
+        writes.length = 0;
         assert.equal(document.querySelector('textarea'), null);
         await act(async () => {
           trigger().focus();

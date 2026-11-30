@@ -61,6 +61,7 @@ export function registerSpeechSettings(
       speechVoice: saved.speechVoice,
       defaultVoice: speech.defaultVoice,
       speechReply: saved.speechReply,
+      callLanguage: saved.callLanguage,
       ...(voicesError ? { voicesError } : {}),
       ...(options.local
         ? { local: options.local.status(), localInput: options.local.transcriptionStatus() }

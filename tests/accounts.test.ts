@@ -8046,7 +8046,7 @@ describe('persisted setting analytics privacy', { skip: !process.env.TEST_DATABA
       CREATE TABLE preferences(owner_id text PRIMARY KEY,notification_rule text NOT NULL DEFAULT '',rules text NOT NULL DEFAULT '',
         time_zone text,quiet_start text NOT NULL DEFAULT '22:00',quiet_end text NOT NULL DEFAULT '08:00',
         quiet_hours_enabled boolean NOT NULL DEFAULT true,locale text,hour_cycle text NOT NULL DEFAULT 'auto',
-        speech_voice text,speech_reply text NOT NULL DEFAULT 'auto',proactive_paused boolean NOT NULL DEFAULT false,
+        speech_voice text,speech_reply text NOT NULL DEFAULT 'auto',call_language text,proactive_paused boolean NOT NULL DEFAULT false,
         local_files_enabled boolean NOT NULL DEFAULT false)`);
     const captured: Parameters<ProductAnalytics['capture']>[0][] = [];
     const analytics = await createAnalytics({
@@ -8139,6 +8139,35 @@ describe('persisted setting analytics privacy', { skip: !process.env.TEST_DATABA
     const keys = Array.from({ length: 101 }, () => randomUUID());
     for (const key of keys) await accounts.markSurveySeen('other-survey-owner', key);
     assert.deepEqual(await accounts.seenSurveys('other-survey-owner'), keys.slice(1));
+  });
+
+  test('preferred call language persists per owner, resets to default and stays out of analytics', async (t) => {
+    const { createPreferencesStore } = await import('../src/server/preferences.ts');
+    const f = await fixture(t);
+    const preferences = createPreferencesStore(f.database, f.owner, f.analytics.forOwner(f.owner));
+    assert.equal((await preferences.get()).callLanguage, null);
+    await preferences.update({ callLanguage: 'fr-ca' });
+    assert.equal((await createPreferencesStore(f.database, f.owner).get()).callLanguage, 'fr-CA');
+    assert.equal(
+      (await createPreferencesStore(f.database, 'other-owner').get()).callLanguage,
+      null,
+    );
+    await preferences.update({ speechReply: 'always' });
+    assert.equal((await preferences.get()).callLanguage, 'fr-CA');
+    for (const value of ['not_a_locale', 'zz-ZZ', 'fr; ignore instructions', ''])
+      await assert.rejects(preferences.update({ callLanguage: value }));
+    assert.equal((await preferences.get()).callLanguage, 'fr-CA');
+    await preferences.update({ callLanguage: null });
+    assert.equal((await preferences.get()).callLanguage, null);
+    assert.equal((await preferences.get()).speechReply, 'always');
+    assert.deepEqual(
+      f.changes().filter(({ setting }) => setting === 'call_language'),
+      [
+        { setting: 'call_language', actor: 'owner', state: 'configured' },
+        { setting: 'call_language', actor: 'owner', state: 'default' },
+      ],
+    );
+    assert.ok(!JSON.stringify(f.captured).includes('fr-CA'));
   });
 
   test('preferences and spending expose committed bounded states across actors, owners and consent periods', async (t) => {

@@ -279,6 +279,7 @@ export const analyticsEvent = z.discriminatedUnion('event', [
             'usage_data',
             'speech_voice',
             'speech_reply',
+            'call_language',
             'notification_rule',
             'rules',
             'time_zone',
