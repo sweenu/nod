@@ -2737,6 +2737,7 @@ test('a GPT-Live call hears only the owner transcript and keeps the key on the s
   assert.equal(usage.length, 1);
   assert.equal(usage[0].durationMs, 12_000);
   assert.equal(usage[0].operation, 'voice_call');
+  assert.ok(Math.abs(usage[0].costUsd! - 0.01) < 1e-9);
   assert.deepEqual(hungUp, []);
 
   listeners = {};

@@ -1286,7 +1286,7 @@ export function createLedger({
   }
 
   async function read(): Promise<TrustView> {
-    const [summary, daily, background, page, current, preparation] = await Promise.all([
+    const [summary, daily, background, calls, page, current, preparation] = await Promise.all([
       pool.query(
         `WITH usage_window AS (
            SELECT
@@ -1329,7 +1329,8 @@ export function createLedger({
         `WITH spent AS (
            SELECT m.cost_usd,m.turn_id,m.details,u.session_id,u.thread_id,u.source FROM model_usage m
            LEFT JOIN turns u ON u.id=m.turn_id AND u.owner_id=m.owner_id
-           WHERE m.owner_id=$1 AND m.created_at>=${monthStart} AND m.cost_usd>0),
+           WHERE m.owner_id=$1 AND m.created_at>=${monthStart} AND m.cost_usd>0
+             AND m.details->>'operation' IS DISTINCT FROM 'voice_call'),
          origin AS (
            SELECT DISTINCT ON (f.session_id) f.session_id,f.source FROM turns f
            WHERE f.owner_id=$1 AND f.session_id IN (SELECT session_id FROM spent) ORDER BY f.session_id,f.created_at,f.id)
@@ -1338,6 +1339,12 @@ export function createLedger({
          FROM spent s LEFT JOIN origin o ON o.session_id=s.session_id
          WHERE s.turn_id IS NULL OR (s.session_id<>s.thread_id AND s.source<>'user' AND o.source NOT IN ('user','task'))
          GROUP BY 1,2,3`,
+        [ownerId],
+      ),
+      pool.query<{ count: number; minutes: number; costUsd: number }>(
+        `SELECT count(*)::int AS count,COALESCE(sum((details->>'durationMs')::float8),0)::float8/60000 AS minutes,
+           COALESCE(sum(cost_usd),0)::float8 AS "costUsd"
+         FROM model_usage WHERE owner_id=$1 AND created_at>=${monthStart} AND details->>'operation'='voice_call'`,
         [ownerId],
       ),
       entries(),
@@ -1383,6 +1390,7 @@ export function createLedger({
         planUsage: row.plan_usage,
         backgroundUsd: background.rows.reduce((sum, item) => sum + item.cost, 0),
         outside: [...outside].map(([kind, costUsd]) => ({ kind, costUsd })),
+        calls: calls.rows[0],
       },
       ...current,
       preparation,

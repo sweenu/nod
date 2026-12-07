@@ -14402,7 +14402,13 @@ test(
         Math.round((await app.inject('/api/trust')).json().month.backgroundUsd * 100) / 100,
         0.6,
       );
-      await pool.query("DELETE FROM model_usage WHERE id='reply'");
+      await pool.query(
+        `INSERT INTO model_usage(id,owner_id,turn_id,cost_usd,details) VALUES('call','owner',NULL,0.1,'{"operation":"voice_call","durationMs":120000}')`,
+      );
+      const called = (await app.inject('/api/trust')).json().month;
+      assert.equal(Math.round(called.backgroundUsd * 100) / 100, 0.6);
+      assert.deepEqual(called.calls, { count: 1, minutes: 2, costUsd: 0.1 });
+      await pool.query("DELETE FROM model_usage WHERE id IN ('reply','call')");
       assert.deepEqual(limited.month.outside, [{ kind: 'other', costUsd: 0.5 }]);
       assert.equal(await limit(null), null);
       assert.equal(await ledger.limitReached(), false);

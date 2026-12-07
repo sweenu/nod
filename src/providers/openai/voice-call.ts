@@ -7,6 +7,8 @@ import { openAIBaseUrl, openAIRequestError } from './api.ts';
 type Connection = { key: string; region?: OpenAIRegion };
 type Socket = Pick<WebSocket, 'send' | 'close' | 'addEventListener' | 'readyState'>;
 
+const usdPerMinute: Record<string, number> = { 'gpt-live-1': 0.05, 'gpt-live-1.1': 0.05 };
+
 export const liveVoices = ['marin', 'cedar', 'quartz', 'ripple', 'vesper', 'willow', 'stone'];
 
 function attach(url: string, key: string): Socket {
@@ -80,6 +82,7 @@ export function createOpenAIVoiceCallProvider(options: {
         if (event.type === 'error') failed = true;
         if (event.type === 'closed') {
           done = true;
+          const rate = seconds > 0 ? usdPerMinute[model] : undefined;
           const usage: ProviderUsageEvent = {
             id: randomUUID(),
             provider: 'openai',
@@ -88,8 +91,8 @@ export function createOpenAIVoiceCallProvider(options: {
             model,
             status: failed ? 'failed' : 'succeeded',
             durationMs: Math.round(seconds * 1000) || Date.now() - started,
-            costUsd: null,
-            pricing: 'unavailable',
+            costUsd: rate === undefined ? null : (seconds / 60) * rate,
+            pricing: rate === undefined ? 'unavailable' : 'sdk_estimate',
           };
           report?.(usage);
         }

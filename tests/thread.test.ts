@@ -2419,7 +2419,7 @@ test(
             emit({ type: 'heard', text: ' Yes, go ahead.', startMs: 3000, endMs: 3600 });
             emit({ type: 'handoff', id: 'handoff-2', atMs: 3700 });
             await waitFor(() => answers.length === 3);
-            const read = answers[1] as { text: string; seenMessageId?: string };
+            const read = answers[1] as unknown as { text: string; seenMessageId?: string };
             assert.deepEqual(
               [read.text, read.seenMessageId],
               ['And pay the deposit. Yes, go ahead.', relayed],

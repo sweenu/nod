@@ -11,7 +11,7 @@ Select the phone button in the chat to talk with Nod live. A fast voice model an
 
 - **An OpenAI API key.** Calls use OpenAI GPT-Live, even when another provider runs Nod. Add a key in **Settings → Models**. A ChatGPT plan doesn't include GPT-Live. Without a key the phone button is hidden, and **Settings → Voice & audio** says what a call needs.
 - **The Nod app.** Calls work in the desktop and web app, not in Telegram or WhatsApp.
-- **Spending.** OpenAI bills each call by its length. **Usage** records each call's duration without a price. Because calls have no price in Nod, they don't count toward the monthly spending limit. Once that limit is reached by other spending, a new call doesn't start.
+- **Spending.** OpenAI bills each call by the second, at $0.05 a minute for GPT-Live. Nod prices each call from the seconds OpenAI reports and counts it toward the monthly spending limit. **Usage** shows this month's calls, minutes and cost. Once the limit is reached, a new call doesn't start; a call in progress keeps going.
 
 ## Make a call
 
