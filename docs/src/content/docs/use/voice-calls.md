@@ -31,9 +31,13 @@ While you're on a call:
 
 Each request the voice hands to Nod shows in the chat as your message: what you said, as OpenAI transcribed it, not the voice's summary. Nod's replies show as usual. The voice's own small talk isn't saved, so a call never creates a second history.
 
-## Confirmations stay in the app
+## Answer confirmations by voice
 
-When Nod needs your yes, the voice says that a confirmation is waiting in the app. Approve or decline it there. A spoken yes or no never answers a confirmation, and a spoken security code is never taken: enter codes in the app.
+When Nod needs your yes, the voice asks you its question in a few words, and your spoken answer goes to Nod like a typed reply. Nod reads it as a yes, a no or something else, as it does in [chat](/trust/approvals/#the-confirmation). The card in the app still works, and you can check the exact action there before you answer.
+
+Your answer counts only for the newest question Nod had passed to the call before you finished speaking. A question that was waiting before the call started, or that the call never received, stays in the app. Payments need the **Approve payment** form in the app, and a spoken security code is never taken: enter codes in the app.
+
+Speech can be misheard. For an action you can't undo, such as a permanent deletion, check the card in the app or answer there.
 
 ## How it works
 

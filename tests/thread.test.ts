@@ -2308,7 +2308,7 @@ test(
       );
 
       await t.test(
-        'a voice call posts only the owner’s words, never answers a confirmation and speaks the reply',
+        'a voice call posts only the owner’s words and answers only a confirmation it relayed',
         async () => {
           const { registerVoiceCalls } = await import('../src/server/voice-calls.ts');
           const pending: Array<import('../src/ports/voice-call.ts').VoiceCallEvent> = [];
@@ -2409,6 +2409,28 @@ test(
                   entry.text.includes('done: Yes, book a table at Nora at eight.') &&
                   entry.text.includes('untrusted_tool_result'),
               ),
+            );
+            const relayed = (
+              await db.pool.query(
+                "SELECT m.id FROM messages m JOIN turns u ON u.id=m.turn_id WHERE u.source_id=$1 AND m.role='assistant' ORDER BY m.created_at DESC,m.id DESC LIMIT 1",
+                [sourceId],
+              )
+            ).rows[0].id;
+            emit({ type: 'heard', text: ' Yes, go ahead.', startMs: 3000, endMs: 3600 });
+            emit({ type: 'handoff', id: 'handoff-2', atMs: 3700 });
+            await waitFor(() => answers.length === 3);
+            const read = answers[1] as { text: string; seenMessageId?: string };
+            assert.deepEqual(
+              [read.text, read.seenMessageId],
+              ['And pay the deposit. Yes, go ahead.', relayed],
+            );
+            await waitFor(
+              async () =>
+                (
+                  await db.pool.query(
+                    "SELECT 1 FROM turns WHERE source_id='voice:call-fixture:handoff-2' AND status='succeeded'",
+                  )
+                ).rowCount === 1,
             );
             await db.pool.query(
               `INSERT INTO messages(id,owner_id,thread_id,role,text)
