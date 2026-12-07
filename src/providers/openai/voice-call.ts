@@ -27,7 +27,7 @@ export function createOpenAIVoiceCallProvider(options: {
     get configured() {
       return options.configured();
     },
-    async start({ sdp, instructions, greeting, voice, signal }, report) {
+    async start({ sdp, instructions, context, greeting, voice, signal }, report) {
       const connection = await options.connection();
       if (!connection?.key) throw new Error('Voice calls need an OpenAI API key.');
       const base = openAIBaseUrl(connection.region);
@@ -42,14 +42,12 @@ export function createOpenAIVoiceCallProvider(options: {
             instructions,
             audio: { output: { voice: voice && liveVoices.includes(voice) ? voice : 'marin' } },
             delegation: { type: 'client' },
-            ...(greeting && {
-              input: [
-                {
-                  type: 'message',
-                  role: 'developer',
-                  content: [{ type: 'input_text', text: greeting }],
-                },
-              ],
+            ...((context || greeting) && {
+              input: [context, greeting].filter(Boolean).map((text) => ({
+                type: 'message',
+                role: 'developer',
+                content: [{ type: 'input_text', text }],
+              })),
             }),
           },
           transport: { type: 'webrtc', sdp },

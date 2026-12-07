@@ -20,6 +20,7 @@ export interface VoiceCallProvider {
     input: {
       sdp: string;
       instructions: string;
+      context?: string;
       greeting?: string;
       voice?: string;
       signal?: AbortSignal;

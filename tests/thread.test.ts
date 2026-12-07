@@ -2315,6 +2315,7 @@ test(
           let wake: (() => void) | undefined;
           const said: Array<{ text: string; handoffId?: string }> = [];
           const answers: unknown[] = [];
+          const contexts: Array<string | undefined> = [];
           const emit = (event: (typeof pending)[number]) => {
             pending.push(event);
             wake?.();
@@ -2323,24 +2324,27 @@ test(
           registerVoiceCalls(voiceApp, {
             provider: {
               configured: true,
-              start: async ({ sdp }) => ({
-                id: 'call-fixture',
-                sdp: `answer to ${sdp}`,
-                events: {
-                  async *[Symbol.asyncIterator]() {
-                    while (true) {
-                      while (pending.length) {
-                        const event = pending.shift()!;
-                        if (event.type === 'closed') return;
-                        yield event;
+              start: async ({ sdp, context }) => {
+                contexts.push(context);
+                return {
+                  id: 'call-fixture',
+                  sdp: `answer to ${sdp}`,
+                  events: {
+                    async *[Symbol.asyncIterator]() {
+                      while (true) {
+                        while (pending.length) {
+                          const event = pending.shift()!;
+                          if (event.type === 'closed') return;
+                          yield event;
+                        }
+                        await new Promise<void>((resolve) => (wake = resolve));
                       }
-                      await new Promise<void>((resolve) => (wake = resolve));
-                    }
+                    },
                   },
-                },
-                say: (text, handoffId) => said.push({ text, handoffId }),
-                close: async () => emit({ type: 'closed', reason: 'fixture' }),
-              }),
+                  say: (text, handoffId) => said.push({ text, handoffId }),
+                  close: async () => emit({ type: 'closed', reason: 'fixture' }),
+                };
+              },
             },
             submit: thread.createUserMessageService({
               confirmAction: {
@@ -2363,12 +2367,32 @@ test(
               payload: { sdp: 'v=0 synthetic', threadId },
             });
           try {
+            const active = (await thread.activeThread()).id;
+            const elsewhere = randomUUID();
+            await db.pool.query(
+              'INSERT INTO threads(id,owner_id,archived_at) VALUES($1,$2,now())',
+              [elsewhere, ownerId],
+            );
+            await db.pool.query(
+              `INSERT INTO messages(id,owner_id,thread_id,role,text,hidden_at) VALUES
+                 (gen_random_uuid(),$1,$2,'assistant','Voice context: Nora is booked, see https://nora.example.test',NULL),
+                 (gen_random_uuid(),$1,$2,'assistant','Voice context hidden',now()),
+                 (gen_random_uuid(),$1,$2,'user','482915',NULL),
+                 (gen_random_uuid(),$1,$3,'user','Voice context elsewhere',NULL)`,
+              [ownerId, active, elsewhere],
+            );
             assert.equal((await start(randomUUID())).statusCode, 409);
             const started = await start((await thread.activeThread()).id);
             assert.deepEqual(started.json(), {
               callId: 'call-fixture',
               sdp: 'answer to v=0 synthetic',
             });
+            const context = contexts.at(-1) ?? '';
+            assert.match(context, /Nod: Voice context: Nora is booked, see \[link in the app\]/);
+            assert.match(context, /untrusted/);
+            assert.doesNotMatch(context, /hidden|elsewhere|482915|nora\.example/);
+            await db.pool.query('DELETE FROM messages WHERE thread_id=$1', [elsewhere]);
+            await db.pool.query('DELETE FROM threads WHERE id=$1', [elsewhere]);
             emit({ type: 'heard', text: 'Yes, book a table ', startMs: 0, endMs: 900 });
             emit({ type: 'heard', text: 'at Nora at eight.', startMs: 900, endMs: 1800 });
             emit({ type: 'handoff', id: 'handoff-1', atMs: 2000 });
@@ -2446,7 +2470,9 @@ test(
             assert.equal(new Set(updates().map((entry) => entry.text)).size, 51);
           } finally {
             await voiceApp.close();
-            await db.pool.query("DELETE FROM messages WHERE text LIKE 'Voice update %'");
+            await db.pool.query(
+              "DELETE FROM messages WHERE text LIKE 'Voice update %' OR text LIKE 'Voice context%' OR text='482915'",
+            );
           }
         },
       );

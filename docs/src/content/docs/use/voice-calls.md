@@ -57,6 +57,8 @@ When the voice hands a request to Nod, the server takes OpenAI's transcript of w
 
 While you're on a call, Nod keeps the chat's [prompt cache](/how-it-works/agent-runtime/) warm when the model supports it, so requests during the call start faster. The refreshes are recorded in **Usage**.
 
+When a call starts, the server gives the voice up to the last 20 messages of this conversation, about 6,000 characters, so it understands what you refer to. They're sent as [untrusted data](/trust/untrusted-content/), with links removed, and code-like messages, hidden messages and messages from before you cleared the chat are left out. The voice is told they can be out of date, so it still hands Nod anything that needs current facts.
+
 The server watches the conversation and passes each new message from Nod to the call as [untrusted data](/trust/untrusted-content/), with links removed and long text cut short.
 
 ## Related resources
