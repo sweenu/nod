@@ -48,6 +48,9 @@ export function spokenUpdate(message: { text: string; files: number; approval: b
   return `${notes.join(' ')}\n\n${untrustedBlock('Nod conversation', text.slice(0, 1200) || 'An answer is shown in the app.')}`;
 }
 
+const live = new Set<string>();
+export const onVoiceCall = () => live.size > 0;
+
 const noMessage = '00000000-0000-0000-0000-000000000000';
 
 const failure = (message: string, statusCode = 409) =>
@@ -167,6 +170,7 @@ export function registerVoiceCalls(
     } finally {
       events.off('event', listen);
       calls.delete(call.id);
+      live.delete(call.id);
     }
   }
 
@@ -212,6 +216,7 @@ export function registerVoiceCalls(
             );
           });
         calls.set(call.id, () => call.close());
+        live.add(call.id);
         return { call, since, threadId: thread.id };
       });
       admission = admitted.then(

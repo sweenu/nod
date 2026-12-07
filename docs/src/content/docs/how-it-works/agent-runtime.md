@@ -264,7 +264,7 @@ For ordinary Anthropic API turns, Nod moves the system text's cache marker to th
 
 ChatGPT subscriptions and other model APIs keep their existing cache settings.
 
-When a model's cache lifetime is known, as for Anthropic, the chat's Pi session stays open after a turn so Pi can keep a large conversation's cache warm for up to 30 minutes. Each refresh gets one Usage record, even if it fails or is cancelled. A cancelled refresh stays unknown if its usage has not arrived. Stop does not wait for a later reply.
+When a model's cache lifetime is known, as for Anthropic, the chat's Pi session stays open after a turn so Pi can keep a large conversation's cache warm for up to 30 minutes. During a [voice call](/use/voice-calls/), Pi keeps it warm whatever the conversation's size, because your next spoken request is likely to reach Nod soon. A call that starts after the cache has gone cold doesn't warm it in advance: the first request the voice hands to Nod writes it again. Each refresh gets one Usage record, even if it fails or is cancelled. A cancelled refresh stays unknown if its usage has not arrived. Stop does not wait for a later reply.
 
 The owner context is a message of its own, never part of the system prompt, so a memory change leaves the system prompt and the conversation before it untouched:
 

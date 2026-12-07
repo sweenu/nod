@@ -117,7 +117,7 @@ import {
 } from '../providers/openrouter/speech.ts';
 import { createPreferencesStore, isQuietTime } from './preferences.ts';
 import { registerSpeechSettings } from './speech-settings.ts';
-import { registerVoiceCalls } from './voice-calls.ts';
+import { onVoiceCall, registerVoiceCalls } from './voice-calls.ts';
 import { createImageAnalysis } from './images.ts';
 import { createPiModelBackend } from '../providers/pi/models.ts';
 import { createModelService, endpointAddress, modelKeyCredential } from './models.ts';
@@ -938,7 +938,9 @@ async function initializeApplication(
     redactError: createErrorRedactor(secrets),
     redactCommand: createCommandRedactor(secrets),
     keepWarm: async (threadId) =>
-      !(await ledger.reachedLimit()) && (await activeThread(pool, ownerId)).id === threadId,
+      !(await ledger.reachedLimit()) &&
+      (await activeThread(pool, ownerId)).id === threadId &&
+      (onVoiceCall() ? 'call' : true),
     observe: (turnId, event) => {
       const { execution, id, type, name } = event;
       diagnostics.log?.record(
