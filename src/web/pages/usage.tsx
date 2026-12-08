@@ -197,6 +197,8 @@ function Month({ view }: { view: TrustView }) {
       `${money(month.backgroundUsd)} was background work: source checks, schedules and tasks Nod started.`,
     month.outside.length > 0 &&
       `Of that, ${month.outside.map((item) => `${outsideNames[item.kind]} ${money(item.costUsd)}`).join(', ')} ran outside a check or task.`,
+    month.calls.count > 0 &&
+      `Voice calls: ${month.calls.count} ${month.calls.count === 1 ? 'call' : 'calls'}, ${Math.ceil(month.calls.minutes)} min, ${money(month.calls.costUsd)}.`,
   ].filter((note): note is string => Boolean(note));
   const chart = month.spentUsd > 0 || !notes.length;
   const Note = chart ? 'small' : 'span';

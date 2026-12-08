@@ -384,7 +384,7 @@ export interface AgentSessionOptions extends ExecutionScope {
   newRequest?: boolean;
   scheduleCache?: 'short' | 'long';
   contextRestart?: string;
-  keepWarm?(): Promise<boolean>;
+  keepWarm?(): Promise<boolean | 'call'>;
   systemPrompt: string;
   ownerContext?: string;
   compactInstructions?: { systemPrompt: string; ownerContext?: string };

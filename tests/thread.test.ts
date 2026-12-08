@@ -2307,6 +2307,176 @@ test(
         },
       );
 
+      await t.test(
+        'a voice call posts only the owner’s words and answers only a confirmation it relayed',
+        async () => {
+          const { registerVoiceCalls } = await import('../src/server/voice-calls.ts');
+          const pending: Array<import('../src/ports/voice-call.ts').VoiceCallEvent> = [];
+          let wake: (() => void) | undefined;
+          const said: Array<{ text: string; handoffId?: string }> = [];
+          const answers: unknown[] = [];
+          const contexts: Array<string | undefined> = [];
+          const emit = (event: (typeof pending)[number]) => {
+            pending.push(event);
+            wake?.();
+          };
+          const voiceApp = Fastify();
+          registerVoiceCalls(voiceApp, {
+            provider: {
+              configured: true,
+              start: async ({ sdp, context }) => {
+                contexts.push(context);
+                return {
+                  id: 'call-fixture',
+                  sdp: `answer to ${sdp}`,
+                  events: {
+                    async *[Symbol.asyncIterator]() {
+                      while (true) {
+                        while (pending.length) {
+                          const event = pending.shift()!;
+                          if (event.type === 'closed') return;
+                          yield event;
+                        }
+                        await new Promise<void>((resolve) => (wake = resolve));
+                      }
+                    },
+                  },
+                  say: (text, handoffId) => said.push({ text, handoffId }),
+                  close: async () => emit({ type: 'closed', reason: 'fixture' }),
+                };
+              },
+            },
+            submit: thread.createUserMessageService({
+              confirmAction: {
+                close: async () => {},
+                answer: async (input) => {
+                  answers.push(input);
+                  return { approvalId: randomUUID(), approved: true };
+                },
+                accept: async (_client, input) => {
+                  answers.push(input.answer);
+                  return undefined;
+                },
+              },
+            }).submit,
+          });
+          const start = (threadId: string) =>
+            voiceApp.inject({
+              method: 'POST',
+              url: '/api/voice/calls',
+              payload: { sdp: 'v=0 synthetic', threadId },
+            });
+          try {
+            const active = (await thread.activeThread()).id;
+            const elsewhere = randomUUID();
+            await db.pool.query(
+              'INSERT INTO threads(id,owner_id,archived_at) VALUES($1,$2,now())',
+              [elsewhere, ownerId],
+            );
+            await db.pool.query(
+              `INSERT INTO messages(id,owner_id,thread_id,role,text,hidden_at) VALUES
+                 (gen_random_uuid(),$1,$2,'assistant','Voice context: Nora is booked, see https://nora.example.test',NULL),
+                 (gen_random_uuid(),$1,$2,'assistant','Voice context hidden',now()),
+                 (gen_random_uuid(),$1,$2,'user','482915',NULL),
+                 (gen_random_uuid(),$1,$3,'user','Voice context elsewhere',NULL)`,
+              [ownerId, active, elsewhere],
+            );
+            assert.equal((await start(randomUUID())).statusCode, 409);
+            const started = await start((await thread.activeThread()).id);
+            assert.deepEqual(started.json(), {
+              callId: 'call-fixture',
+              sdp: 'answer to v=0 synthetic',
+            });
+            const context = contexts.at(-1) ?? '';
+            assert.match(context, /Nod: Voice context: Nora is booked, see \[link in the app\]/);
+            assert.match(context, /untrusted/);
+            assert.doesNotMatch(context, /hidden|elsewhere|482915|nora\.example/);
+            await db.pool.query('DELETE FROM messages WHERE thread_id=$1', [elsewhere]);
+            await db.pool.query('DELETE FROM threads WHERE id=$1', [elsewhere]);
+            emit({ type: 'heard', text: 'Yes, book a table ', startMs: 0, endMs: 900 });
+            emit({ type: 'heard', text: 'at Nora at eight.', startMs: 900, endMs: 1800 });
+            emit({ type: 'handoff', id: 'handoff-1', atMs: 2000 });
+            emit({ type: 'heard', text: ' And pay the deposit.', startMs: 2100, endMs: 2900 });
+            const sourceId = 'voice:call-fixture:handoff-1';
+            await waitFor(
+              async () =>
+                (
+                  await db.pool.query(
+                    "SELECT 1 FROM turns WHERE source_id=$1 AND status='succeeded'",
+                    [sourceId],
+                  )
+                ).rowCount === 1,
+            );
+            const posted = (
+              await db.pool.query(
+                'SELECT m.text,m.role,u.prompt,u.channel FROM turns u JOIN messages m ON m.id=u.message_id WHERE u.source_id=$1',
+                [sourceId],
+              )
+            ).rows;
+            assert.deepEqual(posted, [
+              {
+                text: 'Yes, book a table at Nora at eight.',
+                role: 'user',
+                prompt: 'Yes, book a table at Nora at eight.',
+                channel: 'web',
+              },
+            ]);
+            assert.deepEqual(answers, [undefined]);
+            assert.equal(
+              (await db.pool.query("SELECT 1 FROM messages WHERE text LIKE '%deposit%'")).rowCount,
+              0,
+            );
+            await waitFor(() =>
+              said.some(
+                (entry) =>
+                  entry.handoffId === 'handoff-1' &&
+                  entry.text.includes('done: Yes, book a table at Nora at eight.') &&
+                  entry.text.includes('untrusted_tool_result'),
+              ),
+            );
+            const relayed = (
+              await db.pool.query(
+                "SELECT m.id FROM messages m JOIN turns u ON u.id=m.turn_id WHERE u.source_id=$1 AND m.role='assistant' ORDER BY m.created_at DESC,m.id DESC LIMIT 1",
+                [sourceId],
+              )
+            ).rows[0].id;
+            emit({ type: 'heard', text: ' Yes, go ahead.', startMs: 3000, endMs: 3600 });
+            emit({ type: 'handoff', id: 'handoff-2', atMs: 3700 });
+            await waitFor(() => answers.length === 3);
+            const read = answers[1] as unknown as { text: string; seenMessageId?: string };
+            assert.deepEqual(
+              [read.text, read.seenMessageId],
+              ['And pay the deposit. Yes, go ahead.', relayed],
+            );
+            await waitFor(
+              async () =>
+                (
+                  await db.pool.query(
+                    "SELECT 1 FROM turns WHERE source_id='voice:call-fixture:handoff-2' AND status='succeeded'",
+                  )
+                ).rowCount === 1,
+            );
+            await db.pool.query(
+              `INSERT INTO messages(id,owner_id,thread_id,role,text)
+               SELECT gen_random_uuid(),$1,$2,'assistant','Voice update '||lpad(n::text,2,'0')
+               FROM generate_series(1,51) n`,
+              [ownerId, (await thread.activeThread()).id],
+            );
+            events.emit('event', { type: 'refresh' });
+            const updates = () => said.filter((entry) => entry.text.includes('Voice update '));
+            await waitFor(() => updates().length >= 51);
+            await delay(200);
+            assert.equal(updates().length, 51);
+            assert.equal(new Set(updates().map((entry) => entry.text)).size, 51);
+          } finally {
+            await voiceApp.close();
+            await db.pool.query(
+              "DELETE FROM messages WHERE text LIKE 'Voice update %' OR text LIKE 'Voice context%' OR text='482915'",
+            );
+          }
+        },
+      );
+
       await t.test('web paste keeps model text separate from display Markdown', async () => {
         const text = [
           '  [',

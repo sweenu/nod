@@ -1025,9 +1025,13 @@ export function createPiAgent(options: {
               } catch {
                 return { action: 'stop' as const };
               }
-              return idle && !(await input.keepWarm?.().catch(() => false))
-                ? { action: 'stop' as const }
-                : undefined;
+              if (!idle) return undefined;
+              const keep = await input.keepWarm?.().catch(() => false);
+              return keep === 'call'
+                ? { action: 'warm' as const }
+                : keep
+                  ? undefined
+                  : { action: 'stop' as const };
             }),
           completeAssistantMessages,
         ],

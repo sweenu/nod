@@ -88,6 +88,7 @@ export interface TrustView extends TrustPage {
     planUsage: boolean;
     backgroundUsd: number;
     outside: TrustOutside[];
+    calls: { count: number; minutes: number; costUsd: number };
   };
   limit: { monthlyUsd: number; reached: boolean } | null;
   taskUsd: number | null;

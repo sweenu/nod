@@ -92,6 +92,7 @@ test('Usage uses the computer time zone for activity and opened logs', async (t)
       planUsage: false,
       backgroundUsd: 0,
       outside: [],
+      calls: { count: 0, minutes: 0, costUsd: 0 },
     },
     limit: null,
     taskUsd: null,

@@ -318,7 +318,7 @@ export function createAgentRuntime(dependencies: {
   redactError?(text: string): string;
   redactCommand?(text: string): string;
   observe?(turnId: string, event: RuntimeObservation): void;
-  keepWarm?(threadId: string): Promise<boolean>;
+  keepWarm?(threadId: string): Promise<boolean | 'call'>;
   prepareMemory?(
     context: RuntimeContext,
     execution: ExecutionScope & { onEvent(event: AgentEvent): void },
