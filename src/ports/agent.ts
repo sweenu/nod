@@ -332,6 +332,7 @@ export interface SkillLibrary {
   core?: readonly string[];
   read(name: string, file?: string): { name: string; file: string; content: string };
   tools?(name: string): readonly string[];
+  chat?(name: string): boolean;
 }
 export interface DocumentationSection {
   id: string;
