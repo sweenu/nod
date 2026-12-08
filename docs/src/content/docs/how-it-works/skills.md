@@ -39,10 +39,10 @@ The library combines task guides in [`src/runtime/skills`](https://github.com/n8
 | `food-and-groceries`      | `ecommerce-operations`  | `documents-and-forms`    |
 | `health-admin`            | `hiring-and-career`     | `files-and-knowledge`    |
 | `home-services`           | `project-operations`    | `inbox`                  |
-| `learning-and-study`      | `sales-and-crm`         | `research`               |
-| `personal-finance`        | `software-and-websites` | `writing-and-content`    |
-| `privacy-and-accounts`    | `n8n`                   | `visual-replies`         |
-| `shopping`                | `nod`                   |                          |
+| `learning-and-study`      | `sales-and-crm`         | `inbox-triage`           |
+| `personal-finance`        | `software-and-websites` | `research`               |
+| `privacy-and-accounts`    | `n8n`                   | `writing-and-content`    |
+| `shopping`                | `nod`                   | `visual-replies`         |
 | `subscriptions-and-bills` |                         |                          |
 | `travel`                  |                         |                          |
 
