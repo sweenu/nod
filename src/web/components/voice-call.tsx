@@ -51,6 +51,10 @@ export function VoiceCallButton({
     onError('');
     setPhase('connecting');
     const mine = ++attempt.current;
+    // Android WebViews only start audio from the tap itself, and the voice arrives seconds later: unlock the player now.
+    const audio = new Audio();
+    audio.srcObject = new MediaStream();
+    void audio.play().catch(() => {});
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: microphoneId ? { deviceId: { exact: microphoneId } } : true,
@@ -60,12 +64,15 @@ export function VoiceCallButton({
         return;
       }
       const peer = new RTCPeerConnection();
-      const audio = new Audio();
-      audio.autoplay = true;
       const current: Live = { peer, stream, audio };
       live.current = current;
       peer.ontrack = (event) => {
         audio.srcObject = event.streams[0] ?? new MediaStream([event.track]);
+        audio.play().catch((cause: unknown) => {
+          // AbortError only means a newer track replaced this one.
+          if (live.current === current && (cause as Error).name === 'NotAllowedError')
+            onError("This app won't play Nod's voice. Open Nod in your browser to hear the call.");
+        });
       };
       peer.onconnectionstatechange = () => {
         if (live.current === current && ['failed', 'closed'].includes(peer.connectionState)) {
