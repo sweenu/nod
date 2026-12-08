@@ -51,10 +51,12 @@ export function createSkillLibrary(
     );
   const enabled = skills.filter((skill) => !skill.disableModelInvocation);
   const byName = new Map(enabled.map((skill) => [skill.name, skill.baseDir]));
+  const frontmatterOf = (path: string) => parseFrontmatter(readFileSync(path, 'utf8')).frontmatter;
   const toolsOf = (path: string) =>
-    [parseFrontmatter(readFileSync(path, 'utf8')).frontmatter.tools]
-      .flat()
-      .filter((tool): tool is string => typeof tool === 'string');
+    [frontmatterOf(path).tools].flat().filter((tool): tool is string => typeof tool === 'string');
+  const inChat = new Set(
+    enabled.filter((skill) => frontmatterOf(skill.filePath).chat === true).map(({ name }) => name),
+  );
   const toolsByName = new Map([
     ...excluded.flatMap((name) => {
       try {
@@ -76,5 +78,6 @@ export function createSkillLibrary(
       return { name, file, content: readFileSync(checkedPath(base, file), 'utf8').trim() };
     },
     tools: (name) => toolsByName.get(name) ?? [],
+    chat: (name) => inChat.has(name),
   };
 }
