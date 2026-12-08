@@ -192,6 +192,17 @@ const handedOffTools = new Set([
   'task',
   'tool_search',
 ]);
+// Nod's own tools fail with the server's reason, never outside content, so the step keeps it for traces.
+const failureReasonTools = new Set([
+  ...reportingTools,
+  'create_audio',
+  'memory',
+  'nod',
+  'react_to_message',
+  'skills',
+  'task',
+  'tool_search',
+]);
 const dollars = (value: number) => `$${Number.isInteger(value) ? value : value.toFixed(2)}`;
 const delimitedTools = new Set([
   'read_source',
@@ -895,21 +906,21 @@ export function createAgentRuntime(dependencies: {
           }
           end({ status: 'succeeded', output: fullOutput === undefined ? output : toolResult });
         } catch (error) {
-          if (!stopped)
-            await context
-              .emit(
-                'tool_failed',
-                eventLabel,
-                event(
-                  redactCommand && {
-                    output: commandOutput(
-                      redactCommand,
-                      error instanceof Error ? error.message : String(error),
-                    ),
-                  },
+          if (!stopped) {
+            const failed = event(
+              redactCommand && {
+                output: commandOutput(
+                  redactCommand,
+                  error instanceof Error ? error.message : String(error),
                 ),
-              )
-              .catch(() => {});
+              },
+            );
+            if (failureReasonTools.has(name) && !failed.detail)
+              failed.detail = (dependencies.redactError ?? String)(
+                error instanceof Error ? error.message : String(error),
+              ).slice(0, 1000);
+            await context.emit('tool_failed', eventLabel, failed).catch(() => {});
+          }
           const browserFailure = error instanceof BrowserActionError ? error.message : undefined;
           const failure = signal.aborted
             ? 'The action was cancelled.'

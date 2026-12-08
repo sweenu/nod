@@ -2947,6 +2947,68 @@ test('the owner command stream records exit status and output without known secr
   assert.deepEqual(unredacted, []);
 });
 
+test('a failed call to one of Nod’s own tools keeps its reason on the step', async (t) => {
+  const directory = await mkdtemp(join(tmpdir(), 'nod-tool-failure-'));
+  t.after(() => rm(directory, { recursive: true, force: true }));
+  let step = 0;
+  const events: Array<{ type: string; summary: string; detail?: string }> = [];
+  const runtime = createAgentRuntime({
+    agent: createPiAgent({
+      provider: 'openai',
+      apiKey: 'fixture',
+      sessionRoot: join(directory, randomUUID()),
+      createSession: async (options) => {
+        const result = await createAgentSession(options);
+        result.session.setActiveToolsByName(result.session.getAllTools().map((tool) => tool.name));
+        result.session.agent.streamFunction = (model) => {
+          const call = step++ === 0;
+          const message: AssistantMessage = {
+            role: 'assistant',
+            api: model.api,
+            provider: model.provider,
+            model: model.id,
+            timestamp: Date.now(),
+            stopReason: call ? 'toolUse' : 'stop',
+            content: call
+              ? [{ type: 'toolCall', id: 'task-1', name: 'task', arguments: { action: 'list' } }]
+              : [{ type: 'text', text: 'Done' }],
+            usage: {
+              input: 1,
+              output: 1,
+              cacheRead: 0,
+              cacheWrite: 0,
+              totalTokens: 2,
+              cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+            },
+          };
+          const stream = createAssistantMessageEventStream();
+          stream.push({ type: 'start', partial: message });
+          stream.push({ type: 'done', reason: call ? 'toolUse' : 'stop', message });
+          return stream;
+        };
+        return result;
+      },
+    }),
+    computer: fakeComputer(),
+    workspace: fakeWorkspace(),
+  });
+  try {
+    await runtime.runTurn({
+      ...context(directory),
+      threadId: randomUUID(),
+      turnId: randomUUID(),
+      emit: async (type, summary, event) => {
+        events.push({ type, summary, detail: event?.detail });
+      },
+    });
+  } finally {
+    await runtime.dispose();
+  }
+  const failed = events.find((event) => event.type === 'tool_failed');
+  assert.ok(failed, JSON.stringify(events));
+  assert.equal(failed.detail, 'Tasks are unavailable.');
+});
+
 // Runtime: one active turn, stop and shutdown drain.
 
 function context(directory: string): RuntimeContext {
