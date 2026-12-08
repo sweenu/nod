@@ -223,8 +223,31 @@ type ModelUsage = { input?: number; output?: number; cost?: { total?: number } }
 
 const promptCacheSecret = randomBytes(32);
 
+function threadCacheKey(threadId: string) {
+  return createHmac('sha256', promptCacheSecret).update(threadId).digest('base64url');
+}
+
+// These APIs also pick a prompt cache by the session ID sent as a header and on the Codex WebSocket.
+// With prompt_cache_key alone, each new task session of a thread started with a cold cache.
+const threadSessionApis = new Set([
+  'openai-codex-responses',
+  'openai-responses',
+  'azure-openai-responses',
+  'openai-completions',
+]);
+
+export function threadSessionAffinity<T extends { sessionId?: string }>(
+  api: string,
+  options: T | undefined,
+  threadId: string,
+): T | undefined {
+  return options?.sessionId && threadSessionApis.has(api)
+    ? { ...options, sessionId: threadCacheKey(threadId) }
+    : options;
+}
+
 function threadPromptCache(threadId: string) {
-  const key = createHmac('sha256', promptCacheSecret).update(threadId).digest('base64url');
+  const key = threadCacheKey(threadId);
   return (pi: ExtensionAPI) => {
     pi.on('before_provider_request', ({ payload }) => {
       const request = payload as { prompt_cache_key?: unknown } | null;
@@ -715,6 +738,9 @@ export function createPiAgent(options: {
         runtime.streamSimple = (target, context, options) =>
           stream(target, context, { ...options, cacheRetention: 'long' });
       }
+      const sessionStream = runtime.streamSimple.bind(runtime);
+      runtime.streamSimple = (target, context, options) =>
+        sessionStream(target, context, threadSessionAffinity(target.api, options, input.threadId));
       const fallback =
         access && connection && backups.length
           ? createTurnFallback({
