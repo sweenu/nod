@@ -1,6 +1,7 @@
 ---
 name: inbox-triage
 description: Go through the owner's Beeper inbox one conversation at a time, newest first, to reply, act, skip or archive until it is empty. Use when the owner asks to do their messages, sort Beeper or reach inbox zero. Use inbox for email.
+chat: true
 ---
 
 # Inbox triage
